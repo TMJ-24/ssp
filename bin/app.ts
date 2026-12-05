@@ -46,6 +46,7 @@ const config: FargateServiceConfig = {
   allowedIngressCidr: ctx('allowedIngressCidr', '0.0.0.0/0'),
   logRetentionDays: ctx('logRetentionDays', 30),
   useSpot: ctx('useSpot', false),
+  accessInstance: ctx('accessInstance', false),
 };
 
 const appStackName = `${appName}-${environment}-fargate`;

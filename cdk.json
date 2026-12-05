@@ -31,6 +31,7 @@
     "allowedIngressCidr": "10.0.0.0/8",
     "logRetentionDays": 30,
     "useSpot": false,
+    "accessInstance": true,
     "pipeline": {
       "sourceProvider": "github",
       "branch": "main",

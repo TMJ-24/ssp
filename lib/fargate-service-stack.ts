@@ -65,6 +65,11 @@ export interface FargateServiceConfig {
   logRetentionDays: number;
   /** Run tasks on FARGATE_SPOT (cheaper, can be interrupted). Good for dev/test. */
   useSpot: boolean;
+  /**
+   * Small Session Manager "access" instance in the app subnets, for reaching the internal ALB from a
+   * laptop without network connectivity (SSM port forwarding). No inbound rules, no public IP.
+   */
+  accessInstance: boolean;
 }
 
 export interface FargateServiceStackProps extends cdk.StackProps {
@@ -332,6 +337,38 @@ export class FargateServiceStack extends cdk.Stack {
         comment: 'Service Portal internal ALB. The apex record should point at the public perimeter.',
       });
       new cdk.CfnOutput(this, 'InternalUrl', { value: `https://${internalName}` });
+    }
+
+    // ---------- Optional Session Manager access instance ----------
+    if (c.accessInstance) {
+      const accessSg = new ec2.SecurityGroup(this, 'AccessSg', {
+        vpc,
+        description: 'SSM access instance: no inbound, outbound only',
+        allowAllOutbound: true,
+      });
+      const access = new ec2.Instance(this, 'AccessInstance', {
+        vpc,
+        vpcSubnets: appSubnets,
+        instanceName: `${name}-access`,
+        instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.NANO),
+        machineImage: ec2.MachineImage.latestAmazonLinux2023({ cpuType: ec2.AmazonLinuxCpuType.ARM_64 }),
+        securityGroup: accessSg,
+        ssmSessionPermissions: true,
+        requireImdsv2: true,
+        propagateTagsToVolumeOnCreation: true, // tag policy also applies to ec2:volume
+        blockDevices: [{ deviceName: '/dev/xvda', volume: ec2.BlockDeviceVolume.ebs(8, { encrypted: true, volumeType: ec2.EbsDeviceVolumeType.GP3 }) }],
+      });
+      new cdk.CfnOutput(this, 'AccessInstanceId', { value: access.instanceId });
+      const host = c.domainName ? `internal.${c.domainName}` : service.loadBalancer.loadBalancerDnsName;
+      const port = certificate ? '443' : '80';
+      new cdk.CfnOutput(this, 'AccessTunnelCommand', {
+        description: 'Run on your laptop (AWS CLI v2 + Session Manager plugin), then browse the local port',
+        value: cdk.Fn.join('', [
+          'aws ssm start-session --region ', this.region, ' --target ', access.instanceId,
+          ' --document-name AWS-StartPortForwardingSessionToRemoteHost',
+          ` --parameters host=${host},portNumber=${port},localPortNumber=8443`,
+        ]),
+      });
     }
 
     // ---------- Outputs ----------

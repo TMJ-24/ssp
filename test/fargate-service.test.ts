@@ -29,6 +29,7 @@ const base: FargateServiceConfig = {
   allowedIngressCidr: '0.0.0.0/0',
   logRetentionDays: 30,
   useSpot: false,
+  accessInstance: false,
 };
 
 const synth = (overrides: Partial<FargateServiceConfig> = {}) => {
@@ -141,4 +142,23 @@ test('no domain configured: plain HTTP, no certificate or DNS record', () => {
   const t = synth();
   t.resourceCountIs('AWS::CertificateManager::Certificate', 0);
   t.resourceCountIs('AWS::Route53::RecordSet', 0);
+});
+
+test('access instance: SSM-only, no inbound, encrypted, tags propagate to volumes', () => {
+  const t = synth({ accessInstance: true, publicLoadBalancer: false });
+  t.hasResourceProperties('AWS::EC2::Instance', {
+    InstanceType: 't4g.nano',
+    PropagateTagsToVolumeOnCreation: true,
+    BlockDeviceMappings: [Match.objectLike({ Ebs: Match.objectLike({ Encrypted: true, VolumeType: 'gp3' }) })],
+  });
+  const sgs = Object.values(t.findResources('AWS::EC2::SecurityGroup')) as any[];
+  const accessSg = sgs.find((s) => s.Properties.GroupDescription.startsWith('SSM access'));
+  expect(accessSg.Properties.SecurityGroupIngress).toBeUndefined();
+  t.hasResourceProperties('AWS::IAM::Role', {
+    ManagedPolicyArns: Match.arrayWith([Match.objectLike({ 'Fn::Join': Match.arrayWith([Match.arrayWith([Match.stringLikeRegexp('AmazonSSMManagedInstanceCore')])]) })]),
+  });
+});
+
+test('no access instance by default', () => {
+  synth().resourceCountIs('AWS::EC2::Instance', 0);
 });
