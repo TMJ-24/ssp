@@ -13,6 +13,8 @@ import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Platform } from 'aws-cdk-lib/aws-ecr-assets';
 import * as path from 'path';
+import * as route53 from 'aws-cdk-lib/aws-route53';
+import * as targets from 'aws-cdk-lib/aws-route53-targets';
 
 export interface FargateServiceConfig {
   appName: string;
@@ -51,6 +53,14 @@ export interface FargateServiceConfig {
   cpuTargetPercent: number;
   /** ACM certificate ARN. When set, the ALB listens on 443 and redirects 80 -> 443. */
   certificateArn: string;
+  /**
+   * Public domain for the portal (e.g. ssp.digital.gov.pg) and the Route 53 hosted zone ID for it.
+   * When both are set (and certificateArn is empty), the stack issues a DNS-validated ACM certificate
+   * for the domain plus `internal.<domain>`, serves HTTPS and creates `internal.<domain>` -> internal ALB.
+   * The zone must be delegated publicly first, or certificate validation never completes.
+   */
+  domainName: string;
+  hostedZoneId: string;
   allowedIngressCidr: string;
   logRetentionDays: number;
   /** Run tasks on FARGATE_SPOT (cheaper, can be interrupted). Good for dev/test. */
@@ -187,9 +197,19 @@ export class FargateServiceStack extends cdk.Stack {
         });
 
     // ---------- TLS (optional) ----------
-    const certificate = c.certificateArn
-      ? acm.Certificate.fromCertificateArn(this, 'Cert', c.certificateArn)
+    const zone = c.domainName && c.hostedZoneId
+      ? route53.HostedZone.fromHostedZoneAttributes(this, 'Zone', { hostedZoneId: c.hostedZoneId, zoneName: c.domainName })
       : undefined;
+    const internalName = c.domainName ? `internal.${c.domainName}` : '';
+    const certificate: acm.ICertificate | undefined = c.certificateArn
+      ? acm.Certificate.fromCertificateArn(this, 'Cert', c.certificateArn)
+      : zone
+        ? new acm.Certificate(this, 'Cert', {
+            domainName: c.domainName,
+            subjectAlternativeNames: [internalName],
+            validation: acm.CertificateValidation.fromDns(zone),
+          })
+        : undefined;
 
     // ---------- Load balancer ----------
     // Internal when deploying into a landing-zone VPC without an internet gateway; public
@@ -303,11 +323,23 @@ export class FargateServiceStack extends cdk.Stack {
       targetGroup: service.targetGroup,
     });
 
+    // ---------- DNS: internal.<domain> -> internal ALB (staff on the network) ----------
+    if (zone) {
+      new route53.ARecord(this, 'InternalRecord', {
+        zone,
+        recordName: internalName,
+        target: route53.RecordTarget.fromAlias(new targets.LoadBalancerTarget(service.loadBalancer)),
+        comment: 'Service Portal internal ALB. The apex record should point at the public perimeter.',
+      });
+      new cdk.CfnOutput(this, 'InternalUrl', { value: `https://${internalName}` });
+    }
+
     // ---------- Outputs ----------
     const scheme = certificate ? 'https' : 'http';
     new cdk.CfnOutput(this, 'ServiceUrl', {
       value: `${scheme}://${service.loadBalancer.loadBalancerDnsName}`,
     });
+    new cdk.CfnOutput(this, 'AlbDnsName', { value: service.loadBalancer.loadBalancerDnsName });
     new cdk.CfnOutput(this, 'ClusterName', { value: cluster.clusterName });
     new cdk.CfnOutput(this, 'ServiceName', { value: service.service.serviceName });
     new cdk.CfnOutput(this, 'LogGroupName', { value: logGroup.logGroupName });

@@ -24,6 +24,8 @@ const base: FargateServiceConfig = {
   maxCapacity: 6,
   cpuTargetPercent: 60,
   certificateArn: '',
+  domainName: '',
+  hostedZoneId: '',
   allowedIngressCidr: '0.0.0.0/0',
   logRetentionDays: 30,
   useSpot: false,
@@ -120,4 +122,23 @@ test('internal load balancer option keeps the ALB and tasks off the internet', (
   t.hasResourceProperties('AWS::EC2::SecurityGroup', {
     SecurityGroupIngress: Match.arrayWith([Match.objectLike({ CidrIp: '10.0.0.0/8', FromPort: 80 })]),
   });
+});
+
+test('domain + hosted zone: DNS-validated certificate, HTTPS listener and internal record', () => {
+  const t = synth({ domainName: 'ssp.digital.gov.pg', hostedZoneId: 'Z09873413VHCA0B2ZLHP5', publicLoadBalancer: false });
+  t.hasResourceProperties('AWS::CertificateManager::Certificate', {
+    DomainName: 'ssp.digital.gov.pg',
+    SubjectAlternativeNames: ['internal.ssp.digital.gov.pg'],
+    ValidationMethod: 'DNS',
+    DomainValidationOptions: Match.arrayWith([Match.objectLike({ HostedZoneId: 'Z09873413VHCA0B2ZLHP5' })]),
+  });
+  t.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', { Port: 443, Protocol: 'HTTPS' });
+  t.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', { Port: 80, DefaultActions: [Match.objectLike({ Type: 'redirect' })] });
+  t.hasResourceProperties('AWS::Route53::RecordSet', { Name: 'internal.ssp.digital.gov.pg.', Type: 'A', HostedZoneId: 'Z09873413VHCA0B2ZLHP5' });
+});
+
+test('no domain configured: plain HTTP, no certificate or DNS record', () => {
+  const t = synth();
+  t.resourceCountIs('AWS::CertificateManager::Certificate', 0);
+  t.resourceCountIs('AWS::Route53::RecordSet', 0);
 });

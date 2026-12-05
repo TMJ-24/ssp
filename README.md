@@ -90,12 +90,13 @@ npx cdk deploy \
 | `maxAzs`, `natGateways` | `2`, `1` | Only for a new VPC. Use one NAT per AZ for prod. |
 | `containerImage` | *(empty)* | Empty = build the portal from `portal/`. Set an image URI (e.g. from your CI pipeline) to deploy a prebuilt image instead. |
 | `portalName`, `orgName` | `Service Portal`, `Digital Government Platform` | Shown across the portal. |
-| `allowedEmailDomains` | *(empty)* | e.g. `gov.pg` or `gov.pg,ict.gov.pg`. Empty = any domain can register. |
+| `allowedEmailDomains` | `gov.pg` | Only `gov.pg` addresses (including subdomains such as `ict.gov.pg`) can register. Comma-separated; empty = any domain. |
 | `containerPort`, `healthCheckPath` | `3000`, `/api/health` | |
 | `cpu`, `memoryMiB` | `512`, `1024` | Must be a [valid Fargate combination](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html#task_size). |
 | `desiredCount`, `minCapacity`, `maxCapacity` | `2`, `2`, `6` | |
 | `cpuTargetPercent` | `60` | |
-| `certificateArn` | *(empty)* | Set to enable HTTPS on 443 + redirect from 80. Cert must be in the same region. |
+| `certificateArn` | *(empty)* | An existing ACM certificate, which takes precedence over `domainName`. Must be in the same region. |
+| `domainName` + `hostedZoneId` | *(empty)*, `Z09873413VHCA0B2ZLHP5` | When both are set, the stack issues a DNS-validated certificate for the domain and `internal.<domain>`, enables HTTPS (80 redirects to 443) and creates `internal.<domain>` pointing at the internal ALB. **Set `domainName` to `ssp.digital.gov.pg` (see `domainNameWhenDelegated`) only once `digital.gov.pg` delegates `ssp` to the zone's name servers.** Otherwise certificate validation never completes and the deploy hangs. |
 | `allowedIngressCidr` | `10.0.0.0/8` | Who can reach the ALB. Narrow this to your network's ranges if needed. |
 | `logRetentionDays` | `30` | Must be a CloudWatch-allowed value (1, 3, 5, 7, 14, 30, 60, 90, 180, 365…). |
 | `useSpot` | `false` | `true` = mostly FARGATE_SPOT with 1 on-demand task as a base. Good for dev/test. |

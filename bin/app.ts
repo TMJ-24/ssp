@@ -41,6 +41,8 @@ const config: FargateServiceConfig = {
   maxCapacity: ctx('maxCapacity', 6),
   cpuTargetPercent: ctx('cpuTargetPercent', 60),
   certificateArn: ctx('certificateArn', ''),
+  domainName: ctx('domainName', ''),
+  hostedZoneId: ctx('hostedZoneId', ''),
   allowedIngressCidr: ctx('allowedIngressCidr', '0.0.0.0/0'),
   logRetentionDays: ctx('logRetentionDays', 30),
   useSpot: ctx('useSpot', false),
