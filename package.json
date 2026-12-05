@@ -1,0 +1,33 @@
+{
+  "name": "fargate-cdk",
+  "version": "1.0.0",
+  "description": "AWS CDK template: ECS Fargate service behind an Application Load Balancer",
+  "bin": {
+    "fargate-cdk": "bin/app.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "test": "jest",
+    "cdk": "cdk",
+    "synth": "cdk synth",
+    "diff": "cdk diff",
+    "deploy": "cdk deploy",
+    "destroy": "cdk destroy"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.12",
+    "@types/node": "^22.0.0",
+    "aws-cdk": "^2.1000.0",
+    "jest": "^29.7.0",
+    "jest-junit": "^17.0.0",
+    "ts-jest": "^29.2.0",
+    "ts-node": "^10.9.2",
+    "typescript": "~5.6.0"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.170.0",
+    "constructs": "^10.4.0",
+    "source-map-support": "^0.5.21"
+  }
+}

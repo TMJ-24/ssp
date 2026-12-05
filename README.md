@@ -1,0 +1,181 @@
+# AWS CDK – Service Portal on ECS Fargate
+
+A TypeScript CDK app that deploys the **Service Portal** (Next.js, in `portal/`) on **ECS Fargate**
+behind an **Application Load Balancer**, with **Amazon Cognito** sign-in and **DynamoDB** storage.
+
+```
+Users ──▶ ALB (public subnets) ──▶ Fargate tasks: Service Portal (private subnets)
+                                        ├─▶ Cognito user pool   (sign-up, verify, sign-in, reset)
+                                        ├─▶ DynamoDB table      (service requests)
+                                        ├─▶ Secrets Manager     (session signing key)
+                                        └─▶ CloudWatch Logs
+```
+
+## The portal
+
+| Area | Pages |
+|---|---|
+| Landing | `/`: hero, service catalogue, how it works, security, call to action |
+| Auth | `/sign-in`, `/sign-up`, `/verify` (email code), `/forgot-password` (code + new password) |
+| Dashboard | `/dashboard` overview (stats, recent requests, popular services), `/dashboard/services` catalogue with search and filters, `/dashboard/requests` list with status tabs, `/dashboard/requests/new`, `/dashboard/requests/[id]` detail with progress and cancel, `/dashboard/profile` |
+
+How it works:
+- **Auth** runs server-side. API routes call Cognito (`USER_PASSWORD_AUTH`) and set an **httpOnly, signed session cookie** (8 h). No tokens are kept in the browser. Middleware protects `/dashboard/*`.
+- **Hardening**: same-origin checks on every mutating API call, per-IP rate limits on auth routes, generic errors that don't reveal which emails have accounts, and a 12-character password policy with all character classes. Security headers are set, and cookies are marked `Secure` behind HTTPS.
+- **Restrict sign-ups** to your domains with `-c allowedEmailDomains=gov.pg` (comma-separated).
+- **Service catalogue** is in `portal/src/lib/catalog.ts`. Edit it to match the services you offer.
+- **Local development** needs no AWS: without Cognito or DynamoDB env vars, the portal uses in-memory auth and storage, and verification codes are shown on screen.
+
+```bash
+cd portal
+cp .env.example .env.local   # optional
+npm install
+npm run dev                  # http://localhost:3000
+```
+
+## What it creates
+
+| Area | Resources |
+|---|---|
+| Network | New VPC (public + private subnets, NAT, rejected-traffic flow logs) **or** an existing VPC via `vpcId` |
+| Portal | Cognito user pool + app client, DynamoDB table (`userId`/`id`, on-demand, PITR), Secrets Manager session key; image built from `portal/` on deploy |
+| Compute | ECS cluster (Container Insights v2, Fargate + Fargate Spot capacity providers), task definition, Fargate service in **private subnets** (no public IPs) |
+| Load balancing | Internet-facing ALB, ingress limited to `allowedIngressCidr`, optional HTTPS (ACM cert) with HTTP→HTTPS redirect, invalid-header dropping, access logs to an encrypted S3 bucket |
+| Resilience | Deployment circuit breaker with automatic rollback, 100/200% rolling deploys, health checks |
+| Scaling | Target tracking on CPU, memory and ALB request count |
+| Observability | CloudWatch log group `/ecs/<app>-<env>` with retention |
+| Ops | ECS Exec enabled in non-prod |
+| Governance | Tags `Application`, `Environment`, `ManagedBy` + anything in the `tags` context |
+
+## Prerequisites
+
+- **Docker** running locally (CDK builds and pushes the portal image during `cdk deploy`)
+- Node.js 18+ and AWS credentials for the target account (`aws sso login --profile <p>`)
+- The account/region bootstrapped once: `npx cdk bootstrap aws://<ACCOUNT>/<REGION>`
+
+## Deploy
+
+```bash
+npm install
+npm test                 # unit tests (assertions on the template)
+npx cdk synth            # view the CloudFormation template
+npx cdk diff
+npx cdk deploy --profile <profile>
+```
+
+The `ServiceUrl` output is the ALB URL. Open it, create an account, and check your email for the code.
+
+> **Email sending:** by default, Cognito sends verification emails from its own address, limited to about 50 a day. For production, configure Amazon SES in `lib/fargate-service-stack.ts` (`email: cognito.UserPoolEmail.withSES(...)`) so codes come from your own domain.
+
+## Configuration
+
+Set values in `cdk.json` → `context`, or override per deploy with `-c`:
+
+```bash
+npx cdk deploy \
+  -c appName=hris-api -c environment=prod \
+  -c vpcId=vpc-0abc123 \
+  -c containerImage=123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/hris-api:1.4.2 \
+  -c containerPort=8080 -c healthCheckPath=/health \
+  -c cpu=1024 -c memoryMiB=2048 \
+  -c certificateArn=arn:aws:acm:ap-southeast-2:123456789012:certificate/xxxx
+```
+
+| Key | Default | Notes |
+|---|---|---|
+| `appName`, `environment` | `demo-app`, `dev` | Stack name is `<appName>-<environment>-fargate`. `prod` retains logs/buckets on delete and disables ECS Exec. |
+| `vpcId` | *(empty)* | Empty = create new VPC. Existing VPC must have private subnets with egress (NAT or VPC endpoints for ECR/Logs/S3). |
+| `maxAzs`, `natGateways` | `2`, `1` | Only for a new VPC. Use one NAT per AZ for prod. |
+| `containerImage` | *(empty)* | Empty = build the portal from `portal/`. Set an image URI (e.g. from your CI pipeline) to deploy a prebuilt image instead. |
+| `portalName`, `orgName` | `Service Portal`, `Digital Government Platform` | Shown across the portal. |
+| `allowedEmailDomains` | *(empty)* | e.g. `gov.pg` or `gov.pg,ict.gov.pg`. Empty = any domain can register. |
+| `containerPort`, `healthCheckPath` | `3000`, `/api/health` | |
+| `cpu`, `memoryMiB` | `512`, `1024` | Must be a [valid Fargate combination](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html#task_size). |
+| `desiredCount`, `minCapacity`, `maxCapacity` | `2`, `2`, `6` | |
+| `cpuTargetPercent` | `60` | |
+| `certificateArn` | *(empty)* | Set to enable HTTPS on 443 + redirect from 80. Cert must be in the same region. |
+| `allowedIngressCidr` | `0.0.0.0/0` | Narrow this for internal apps. |
+| `logRetentionDays` | `30` | Must be a CloudWatch-allowed value (1, 3, 5, 7, 14, 30, 60, 90, 180, 365…). |
+| `useSpot` | `false` | `true` = mostly FARGATE_SPOT with 1 on-demand task as a base. Good for dev/test. |
+| `tags` | Owner / CostCentre | Extra tags on every resource. |
+
+## CI/CD pipeline (CodeCommit / GitHub → CodeBuild → Inspector → CodePipeline)
+
+A second stack, `<app>-<env>-pipeline`, builds, scans and deploys the portal on every push:
+
+```
+Source ─────────▶ Test & code scan ─────────────▶ Build image ──────▶ Image scan ───────────▶ [Approve] ─▶ Deploy
+CodeCommit        CodeBuild: jest, tsc,             CodeBuild:          Amazon Inspector:        manual,      CodeBuild:
+(or GitHub via    portal build                      docker build →      container image          optional     cdk deploy
+ CodeConnections) ‖ Amazon Inspector:               ECR (immutable      (ECR) scan                            -c containerImage=
+                    source code scan (SCA)          tag = commit-build#)                                       <scanned image>
+```
+
+- **Amazon Inspector gates** run twice: once on the source code (dependency vulnerabilities), and once on the built image in ECR. Each stops the pipeline if findings go over the thresholds: `inspectorCriticalThreshold` (default `0`, so any critical fails) and `inspectorHighThreshold` (default `5`). Scan reports are saved as pipeline artifacts.
+- **The deploy step runs exactly the image that passed the scan.** Tags are immutable, and the deploy passes that image's URI to `cdk deploy`.
+- **Least privilege**: the deploy project can only assume the CDK bootstrap roles. The image project can only push to its own ECR repo.
+- **Notifications**: failures, successes and pending approvals go to an SNS topic. Set `notificationEmail` to subscribe an address.
+- **Manual approval** before deploy is on by default when `environment=prod` (`requireApproval`).
+
+### Set it up (once)
+
+```bash
+npx cdk bootstrap aws://<ACCOUNT>/<REGION>     # if not already done
+npx cdk deploy demo-app-dev-pipeline -c notificationEmail=you@agency.gov.pg
+```
+
+**Option A: CodeCommit (default).** The stack creates the repo `<app>-<env>-service-portal`. Push this project to it:
+
+```bash
+pip install git-remote-codecommit
+git remote add aws codecommit::<REGION>://demo-app-dev-service-portal
+git push aws main          # pipeline starts automatically
+```
+To use an existing repo instead, set `pipeline.codecommitRepoName` in `cdk.json`.
+
+**Option B: GitHub.**
+1. In the console, go to **Developer Tools → Settings → Connections**, create a GitHub connection and click **Update pending connection** to authorise it. Copy its ARN.
+2. Deploy the pipeline pointing at your repo:
+   ```bash
+   npx cdk deploy demo-app-dev-pipeline \
+     -c pipelineSource=github -c githubOwner=TMJ-24 -c githubRepo=dict-service-portal \
+     -c githubConnectionArn=arn:aws:codeconnections:<REGION>:<ACCOUNT>:connection/<id>
+   ```
+3. `git push` to `main` on GitHub. The pipeline starts automatically.
+
+You can also use both: GitHub as the main repo, with CodeCommit as an AWS-side mirror for teams that need it.
+
+> After the pipeline is set up, let it own app deployments. A manual `cdk deploy demo-app-dev-fargate` without `-c containerImage=...` rebuilds the image locally, which bypasses the Inspector gates.
+
+### Pipeline settings (`cdk.json` → `context.pipeline`, or `-c` flags)
+
+| Key | Default | Notes |
+|---|---|---|
+| `sourceProvider` / `-c pipelineSource` | `codecommit` | `codecommit` or `github` |
+| `branch` / `-c pipelineBranch` | `main` | |
+| `codecommitRepoName` | *(empty)* | Empty = create a repo |
+| `githubConnectionArn`, `githubOwner`, `githubRepo` | | Required for GitHub |
+| `requireApproval` | `true` for prod, else `false` | Manual approval before deploy |
+| `notificationEmail` | *(empty)* | Confirm the SNS subscription email after deploying |
+| `inspectorCriticalThreshold` | `0` | Max critical findings allowed |
+| `inspectorHighThreshold` | `5` | Max high findings allowed |
+
+**Continuous scanning**: the pipeline gates scan each image once, at build time. To have Inspector keep re-scanning images in ECR as new CVEs are published, turn on Inspector's ECR scanning for the account. If your organisation manages Inspector through a delegated administrator, enable it there rather than in this stack, so the org-wide settings aren't overwritten.
+
+## Common extensions
+
+- **Staff/admin console**: requesters can create and cancel their own requests. Staff progress (in review → in progress → completed) isn't built yet. Add a Cognito group (e.g. `service-desk`), an admin route, and a GSI on `status` to list requests across users.
+- **MFA**: set `mfa: cognito.Mfa.OPTIONAL` on the user pool and handle the `SOFTWARE_TOKEN_MFA` challenge in `portal/src/lib/auth/cognito.ts`.
+- **Microsoft Entra ID / SSO**: add a SAML or OIDC identity provider to the user pool and switch sign-in to the Cognito hosted UI.
+
+- **Secrets**: uncomment `secrets` in `lib/fargate-service-stack.ts` and pass `ecs.Secret.fromSecretsManager(...)` or `fromSsmParameter(...)`.
+- **Task permissions** (S3, DynamoDB, etc.): `service.taskDefinition.taskRole.addToPrincipalPolicy(...)`.
+- **Internal-only service**: set `publicLoadBalancer: false`.
+- **WAF**: attach a `wafv2.CfnWebACLAssociation` to `service.loadBalancer.loadBalancerArn`.
+- **ARM/Graviton** (≈20% cheaper): change `cpuArchitecture` to `ARM64` if your image is multi-arch.
+
+## Tear down
+
+```bash
+npx cdk destroy
+```
