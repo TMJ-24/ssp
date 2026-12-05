@@ -96,7 +96,7 @@ npx cdk deploy \
 | `desiredCount`, `minCapacity`, `maxCapacity` | `2`, `2`, `6` | |
 | `cpuTargetPercent` | `60` | |
 | `certificateArn` | *(empty)* | An existing ACM certificate, which takes precedence over `domainName`. Must be in the same region. |
-| `domainName` + `hostedZoneId` | *(empty)*, `Z09873413VHCA0B2ZLHP5` | When both are set, the stack issues a DNS-validated certificate for the domain and `internal.<domain>`, enables HTTPS (80 redirects to 443) and creates `internal.<domain>` pointing at the internal ALB. **Set `domainName` to `ssp.digital.gov.pg` (see `domainNameWhenDelegated`) only once `digital.gov.pg` delegates `ssp` to the zone's name servers.** Otherwise certificate validation never completes and the deploy hangs. |
+| `domainName` + `hostedZoneId` | `ssp.digital.gov.pg`, `Z09873413VHCA0B2ZLHP5` | When both are set, the stack issues a DNS-validated certificate for the domain and `internal.<domain>`, enables HTTPS (80 redirects to 443) and creates `internal.<domain>` pointing at the internal ALB. The zone must be publicly delegated, or certificate validation never completes and the deploy hangs. `digital.gov.pg` already delegates `ssp` to this zone. |
 | `allowedIngressCidr` | `10.0.0.0/8` | Who can reach the ALB. Narrow this to your network's ranges if needed. |
 | `logRetentionDays` | `30` | Must be a CloudWatch-allowed value (1, 3, 5, 7, 14, 30, 60, 90, 180, 365…). |
 | `useSpot` | `false` | `true` = mostly FARGATE_SPOT with 1 on-demand task as a base. Good for dev/test. |
