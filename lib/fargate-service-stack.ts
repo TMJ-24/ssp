@@ -66,7 +66,7 @@ export class FargateServiceStack extends cdk.Stack {
     super(scope, id, props);
     const c = props.config;
     const name = `${c.appName}-${c.environment}`;
-    const isProd = c.environment === 'prod';
+    const isProd = ['prod', 'prd', 'production'].includes(c.environment.toLowerCase());
 
     // ---------- Networking ----------
     const vpc = c.vpcId

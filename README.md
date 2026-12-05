@@ -99,7 +99,7 @@ npx cdk deploy \
 | `allowedIngressCidr` | `10.0.0.0/8` | Who can reach the ALB. Narrow this to your network's ranges if needed. |
 | `logRetentionDays` | `30` | Must be a CloudWatch-allowed value (1, 3, 5, 7, 14, 30, 60, 90, 180, 365…). |
 | `useSpot` | `false` | `true` = mostly FARGATE_SPOT with 1 on-demand task as a base. Good for dev/test. |
-| `tags` | Owner / CostCentre | Extra tags on every resource. |
+| `tags` | Owner / CostCentre | Extra tags on every resource. Every resource also gets `environment` (`dev`/`tst`/`prd`, mapped from `environment`), `Application` and `ManagedBy`. The org tag policy requires the lowercase `environment` key; see `lib/tags.ts`. To enrol the requests table in AWS Backup, add `"BackupPlan": "Daily"` (allowed values: Hourly, Daily, Weekly, Monthly). |
 
 ## CI/CD pipeline (CodeCommit / GitHub → CodeBuild → Inspector → CodePipeline)
 

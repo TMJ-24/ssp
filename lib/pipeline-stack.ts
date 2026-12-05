@@ -56,7 +56,7 @@ export class PipelineStack extends cdk.Stack {
     super(scope, id, props);
     const c = props.config;
     const name = `${c.appName}-${c.environment}`;
-    const isProd = c.environment === 'prod';
+    const isProd = ['prod', 'prd', 'production'].includes(c.environment.toLowerCase());
 
     // ---------- Shared resources ----------
     const artifactBucket = new s3.Bucket(this, 'Artifacts', {

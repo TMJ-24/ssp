@@ -3,6 +3,7 @@ import 'source-map-support/register';
 import * as cdk from 'aws-cdk-lib';
 import { FargateServiceStack, FargateServiceConfig } from '../lib/fargate-service-stack';
 import { PipelineStack, PipelineConfig } from '../lib/pipeline-stack';
+import { applyStandardTags } from '../lib/tags';
 
 const app = new cdk.App();
 
@@ -83,11 +84,6 @@ const pipelineStack = new PipelineStack(app, `${appName}-${environment}-pipeline
   description: `CI/CD pipeline for ${appName} (${environment})`,
 });
 
-// Standard tags applied to every resource.
-for (const s of [stack, pipelineStack]) {
-  cdk.Tags.of(s).add('Application', appName);
-  cdk.Tags.of(s).add('Environment', environment);
-  cdk.Tags.of(s).add('ManagedBy', 'aws-cdk');
-  const extraTags = (app.node.tryGetContext('tags') ?? {}) as Record<string, string>;
-  for (const [k, v] of Object.entries(extraTags)) cdk.Tags.of(s).add(k, v);
-}
+// Standard tags on every resource. Keys/values follow the org tag policy (see lib/tags.ts).
+const extraTags = (app.node.tryGetContext('tags') ?? {}) as Record<string, string>;
+for (const s of [stack, pipelineStack]) applyStandardTags(s, appName, environment, extraTags);
