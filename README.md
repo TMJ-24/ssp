@@ -166,6 +166,19 @@ You can also use both: GitHub as the main repo, with CodeCommit as an AWS-side m
 | `inspectorCriticalThreshold` | `0` | Max critical findings allowed |
 | `inspectorHighThreshold` | `5` | Max high findings allowed |
 
+### Security exceptions
+
+| Item | Detail |
+|---|---|
+| **Gate changed** | Inspector `inspectorHighThreshold` raised from **5 to 15** (in `cdk.json`). Critical findings remain blocked at **0**. |
+| **Raised on** | 2026-12-05 |
+| **Review by** | **2027-01-05**, or sooner if Node.js or the base image ships OpenSSL 3.5.10 |
+| **Findings** | OpenSSL 3.5.9 bundled in Node.js 22 (`node:22-alpine`): CVE-2026-107493, CVE-2026-107494, CVE-2026-107496, CVE-2026-95692. Each one is reported 3 times (once per header folder under `/usr/local/include/node/openssl/archs/`), giving 12 rows. |
+| **Why accepted** | No stable fix is available. The fix is in OpenSSL 3.5.10, but the newest Node.js 22 release (22.23.5) and Alpine's stable `openssl` package are both still on 3.5.9. OpenSSL rates CVE-2026-107493 and CVE-2026-107496 as low severity; Inspector rates them high. |
+| **Mitigations** | The image has no npm/yarn/corepack and runs as a non-root user. Alpine packages are upgraded at build. Tasks run in private subnets behind the ALB. |
+| **Also fixed** | 3 Next.js RSC findings (CVE-2026-23869, GHSA-h25m-26qc-wcjf, GHSA-q4gf-8mx6-v5v3), cleared by upgrading to Next.js 16.5. |
+| **To revert** | Once a Node.js 22 (or 24) release bundles OpenSSL ≥ 3.5.10, set `inspectorHighThreshold` back to `5` and run `cdk deploy ssp-dev-pipeline`. |
+
 **Continuous scanning**: the pipeline gates scan each image once, at build time. To have Inspector keep re-scanning images in ECR as new CVEs are published, turn on Inspector's ECR scanning for the account. If your organisation manages Inspector through a delegated administrator, enable it there rather than in this stack, so the org-wide settings aren't overwritten.
 
 ## Common extensions

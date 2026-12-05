@@ -36,7 +36,7 @@
       "requireApproval": false,
       "notificationEmail": "",
       "inspectorCriticalThreshold": 0,
-      "inspectorHighThreshold": 5
+      "inspectorHighThreshold": 15
     },
     "tags": {
       "Owner": "DICT-Cloud",
