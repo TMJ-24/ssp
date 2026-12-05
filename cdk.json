@@ -32,7 +32,7 @@
       "codecommitRepoName": "",
       "githubConnectionArn": "",
       "githubOwner": "TMJ-24",
-      "githubRepo": "",
+      "githubRepo": "ssp",
       "requireApproval": false,
       "notificationEmail": "",
       "inspectorCriticalThreshold": 0,

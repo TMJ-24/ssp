@@ -138,7 +138,7 @@ To use an existing repo instead, set `pipeline.codecommitRepoName` in `cdk.json`
 2. Deploy the pipeline pointing at your repo:
    ```bash
    npx cdk deploy demo-app-dev-pipeline \
-     -c pipelineSource=github -c githubOwner=TMJ-24 -c githubRepo=dict-service-portal \
+     -c pipelineSource=github -c githubOwner=TMJ-24 -c githubRepo=ssp \
      -c githubConnectionArn=arn:aws:codeconnections:<REGION>:<ACCOUNT>:connection/<id>
    ```
 3. `git push` to `main` on GitHub. The pipeline starts automatically.
