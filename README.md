@@ -83,7 +83,7 @@ npx cdk deploy \
 
 | Key | Default | Notes |
 |---|---|---|
-| `appName`, `environment` | `demo-app`, `dev` | Stack name is `<appName>-<environment>-fargate`. `prod` retains logs/buckets on delete and disables ECS Exec. |
+| `appName`, `environment` | `ssp`, `dev` | Stack name is `<appName>-<environment>-fargate`. `prod` retains logs/buckets on delete and disables ECS Exec. |
 | `vpcId` | *(empty)* | Empty = create new VPC. Existing VPC must have private subnets with egress (NAT or VPC endpoints for ECR/Logs/S3). |
 | `maxAzs`, `natGateways` | `2`, `1` | Only for a new VPC. Use one NAT per AZ for prod. |
 | `containerImage` | *(empty)* | Empty = build the portal from `portal/`. Set an image URI (e.g. from your CI pipeline) to deploy a prebuilt image instead. |
@@ -121,20 +121,20 @@ CodeCommit        CodeBuild: jest, tsc,             CodeBuild:          Amazon I
 
 ```bash
 npx cdk bootstrap aws://<ACCOUNT>/<REGION>     # if not already done
-npx cdk deploy demo-app-dev-pipeline -c notificationEmail=you@agency.gov.pg
+npx cdk deploy ssp-dev-pipeline -c notificationEmail=you@agency.gov.pg
 ```
 
 **This project is configured for GitHub** (`TMJ-24/ssp` via the `tuteveta-test` connection in ap-southeast-2). Deploy the pipeline with:
 
 ```bash
-npx cdk deploy demo-app-dev-pipeline
+npx cdk deploy ssp-dev-pipeline
 ```
 
 **Option A: CodeCommit.** Set `pipeline.sourceProvider` to `codecommit`. The stack creates the repo `<app>-<env>-service-portal`. Push this project to it:
 
 ```bash
 pip install git-remote-codecommit
-git remote add aws codecommit::<REGION>://demo-app-dev-service-portal
+git remote add aws codecommit::<REGION>://ssp-dev-service-portal
 git push aws main          # pipeline starts automatically
 ```
 To use an existing repo instead, set `pipeline.codecommitRepoName` in `cdk.json`.
@@ -143,7 +143,7 @@ To use an existing repo instead, set `pipeline.codecommitRepoName` in `cdk.json`
 1. In the console, go to **Developer Tools → Settings → Connections**, create a GitHub connection and click **Update pending connection** to authorise it. Copy its ARN.
 2. Deploy the pipeline pointing at your repo:
    ```bash
-   npx cdk deploy demo-app-dev-pipeline \
+   npx cdk deploy ssp-dev-pipeline \
      -c pipelineSource=github -c githubOwner=TMJ-24 -c githubRepo=ssp \
      -c githubConnectionArn=arn:aws:codeconnections:<REGION>:<ACCOUNT>:connection/<id>
    ```
@@ -151,7 +151,7 @@ To use an existing repo instead, set `pipeline.codecommitRepoName` in `cdk.json`
 
 You can also use both: GitHub as the main repo, with CodeCommit as an AWS-side mirror for teams that need it.
 
-> After the pipeline is set up, let it own app deployments. A manual `cdk deploy demo-app-dev-fargate` without `-c containerImage=...` rebuilds the image locally, which bypasses the Inspector gates.
+> After the pipeline is set up, let it own app deployments. A manual `cdk deploy ssp-dev-fargate` without `-c containerImage=...` rebuilds the image locally, which bypasses the Inspector gates.
 
 ### Pipeline settings (`cdk.json` → `context.pipeline`, or `-c` flags)
 

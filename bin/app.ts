@@ -15,7 +15,7 @@ const ctx = <T>(key: string, fallback: T): T => {
   return v as T;
 };
 
-const appName = ctx<string>('appName', 'demo-app');
+const appName = ctx<string>('appName', 'ssp');
 const environment = ctx<string>('environment', 'dev');
 
 const config: FargateServiceConfig = {

@@ -5,7 +5,7 @@
     "exclude": ["portal", "README.md", "cdk*.json", "**/*.d.ts", "**/*.js", "tsconfig.json", "package*.json", "node_modules", "test"]
   },
   "context": {
-    "appName": "demo-app",
+    "appName": "ssp",
     "environment": "dev",
     "vpcId": "",
     "maxAzs": 2,

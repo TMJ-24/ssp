@@ -15,7 +15,7 @@ import * as notifications from 'aws-cdk-lib/aws-codestarnotifications';
 export interface PipelineConfig {
   appName: string;
   environment: string;
-  /** Name of the application stack the pipeline deploys (e.g. demo-app-dev-fargate). */
+  /** Name of the application stack the pipeline deploys (e.g. ssp-dev-fargate). */
   appStackName: string;
   /** 'codecommit' (default) or 'github' (via an AWS CodeConnections connection). */
   sourceProvider: 'codecommit' | 'github';
