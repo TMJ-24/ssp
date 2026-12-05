@@ -7,7 +7,10 @@
   "context": {
     "appName": "ssp",
     "environment": "dev",
-    "vpcId": "",
+    "vpcId": "vpc-0c7bcb72da946e739",
+    "appSubnetIds": "subnet-0327c0f40da6afca7,subnet-0cf168c8e4faff376",
+    "publicLoadBalancer": false,
+    "albSubnetIds": "",
     "maxAzs": 2,
     "natGateways": 1,
     "containerImage": "",
@@ -23,7 +26,7 @@
     "maxCapacity": 6,
     "cpuTargetPercent": 60,
     "certificateArn": "",
-    "allowedIngressCidr": "0.0.0.0/0",
+    "allowedIngressCidr": "10.0.0.0/8",
     "logRetentionDays": 30,
     "useSpot": false,
     "pipeline": {

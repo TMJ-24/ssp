@@ -84,7 +84,9 @@ npx cdk deploy \
 | Key | Default | Notes |
 |---|---|---|
 | `appName`, `environment` | `ssp`, `dev` | Stack name is `<appName>-<environment>-fargate`. `prod` retains logs/buckets on delete and disables ECS Exec. |
-| `vpcId` | *(empty)* | Empty = create new VPC. Existing VPC must have private subnets with egress (NAT or VPC endpoints for ECR/Logs/S3). |
+| `vpcId` | `vpc-0c7bcb72da946e739` | Landing-zone VPC `Network-Small`. An SCP blocks creating VPCs and internet gateways in this account. Empty = create a new VPC (only where SCPs allow it). |
+| `appSubnetIds` | `Network-Small-A`, `Network-Small-B` | Subnets for the Fargate tasks and the internal ALB. Leave out the Transit Gateway attachment subnets. |
+| `publicLoadBalancer` | `false` | `false` = internal ALB, reachable from your network over the Transit Gateway. Public access should come through central ingress. `true` needs public subnets (`albSubnetIds`). |
 | `maxAzs`, `natGateways` | `2`, `1` | Only for a new VPC. Use one NAT per AZ for prod. |
 | `containerImage` | *(empty)* | Empty = build the portal from `portal/`. Set an image URI (e.g. from your CI pipeline) to deploy a prebuilt image instead. |
 | `portalName`, `orgName` | `Service Portal`, `Digital Government Platform` | Shown across the portal. |
@@ -94,7 +96,7 @@ npx cdk deploy \
 | `desiredCount`, `minCapacity`, `maxCapacity` | `2`, `2`, `6` | |
 | `cpuTargetPercent` | `60` | |
 | `certificateArn` | *(empty)* | Set to enable HTTPS on 443 + redirect from 80. Cert must be in the same region. |
-| `allowedIngressCidr` | `0.0.0.0/0` | Narrow this for internal apps. |
+| `allowedIngressCidr` | `10.0.0.0/8` | Who can reach the ALB. Narrow this to your network's ranges if needed. |
 | `logRetentionDays` | `30` | Must be a CloudWatch-allowed value (1, 3, 5, 7, 14, 30, 60, 90, 180, 365…). |
 | `useSpot` | `false` | `true` = mostly FARGATE_SPOT with 1 on-demand task as a base. Good for dev/test. |
 | `tags` | Owner / CostCentre | Extra tags on every resource. |

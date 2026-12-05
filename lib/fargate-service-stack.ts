@@ -17,8 +17,17 @@ import * as path from 'path';
 export interface FargateServiceConfig {
   appName: string;
   environment: string;
-  /** Existing VPC ID to deploy into. Leave empty to create a new VPC. */
+  /** Existing VPC ID to deploy into (e.g. a landing-zone VPC). Leave empty to create a new VPC. */
   vpcId: string;
+  /**
+   * Existing VPC only: comma-separated subnet IDs for the Fargate tasks (and an internal ALB).
+   * Empty = all private subnets CDK finds in the VPC.
+   */
+  appSubnetIds: string;
+  /** Internet-facing ALB (true) or internal ALB reachable only from your network (false). */
+  publicLoadBalancer: boolean;
+  /** Public ALB in an existing VPC: comma-separated public subnet IDs. Empty = public subnets CDK finds. */
+  albSubnetIds: string;
   maxAzs: number;
   natGateways: number;
   /**
@@ -73,6 +82,16 @@ export class FargateServiceStack extends cdk.Stack {
             all: { trafficType: ec2.FlowLogTrafficType.REJECT },
           },
         });
+
+    const ids = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
+    const appSubnets: ec2.SubnetSelection = ids(c.appSubnetIds).length
+      ? { subnetFilters: [ec2.SubnetFilter.byIds(ids(c.appSubnetIds))] }
+      : { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS };
+    const albSubnets: ec2.SubnetSelection = !c.publicLoadBalancer
+      ? appSubnets
+      : ids(c.albSubnetIds).length
+        ? { subnetFilters: [ec2.SubnetFilter.byIds(ids(c.albSubnetIds))] }
+        : { subnetType: ec2.SubnetType.PUBLIC };
 
     // ---------- ECS cluster ----------
     const cluster = new ecs.Cluster(this, 'Cluster', {
@@ -172,12 +191,22 @@ export class FargateServiceStack extends cdk.Stack {
       ? acm.Certificate.fromCertificateArn(this, 'Cert', c.certificateArn)
       : undefined;
 
-    // ---------- Fargate service + ALB ----------
+    // ---------- Load balancer ----------
+    // Internal when deploying into a landing-zone VPC without an internet gateway; public
+    // access then comes through central ingress (network account, CloudFront/WAF, etc.).
+    const loadBalancer = new elbv2.ApplicationLoadBalancer(this, 'Alb', {
+      vpc,
+      loadBalancerName: `${name}-alb`.slice(0, 32),
+      internetFacing: c.publicLoadBalancer,
+      vpcSubnets: albSubnets,
+      dropInvalidHeaderFields: true,
+    });
+
+    // ---------- Fargate service ----------
     const service = new ecsPatterns.ApplicationLoadBalancedFargateService(this, 'Service', {
       cluster,
       serviceName: `${name}-svc`,
-      loadBalancerName: `${name}-alb`.slice(0, 32),
-      publicLoadBalancer: true,
+      loadBalancer,
       openListener: false, // ingress is restricted below
       cpu: c.cpu,
       memoryLimitMiB: c.memoryMiB,
@@ -186,7 +215,7 @@ export class FargateServiceStack extends cdk.Stack {
         cpuArchitecture: ecs.CpuArchitecture.X86_64,
         operatingSystemFamily: ecs.OperatingSystemFamily.LINUX,
       },
-      taskSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
+      taskSubnets: appSubnets,
       assignPublicIp: false,
       circuitBreaker: { enable: true, rollback: true },
       minHealthyPercent: 100,
@@ -243,7 +272,6 @@ export class FargateServiceStack extends cdk.Stack {
     for (const port of listenPorts) {
       albSg.addIngressRule(ec2.Peer.ipv4(c.allowedIngressCidr), ec2.Port.tcp(port), `HTTP(S) ${port}`);
     }
-    service.loadBalancer.setAttribute('routing.http.drop_invalid_header_fields.enabled', 'true');
     service.loadBalancer.logAccessLogs(albLogsBucket, 'alb');
 
     // ---------- Target group health check ----------

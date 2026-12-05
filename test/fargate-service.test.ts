@@ -6,6 +6,9 @@ const base: FargateServiceConfig = {
   appName: 'test-app',
   environment: 'dev',
   vpcId: '',
+  appSubnetIds: '',
+  publicLoadBalancer: true,
+  albSubnetIds: '',
   maxAzs: 2,
   natGateways: 1,
   containerImage: '',
@@ -108,5 +111,13 @@ test('a registry image can replace the bundled portal', () => {
   const t = synth({ containerImage: 'public.ecr.aws/nginx/nginx:stable' });
   t.hasResourceProperties('AWS::ECS::TaskDefinition', {
     ContainerDefinitions: [Match.objectLike({ Image: 'public.ecr.aws/nginx/nginx:stable' })],
+  });
+});
+
+test('internal load balancer option keeps the ALB and tasks off the internet', () => {
+  const t = synth({ publicLoadBalancer: false, allowedIngressCidr: '10.0.0.0/8' });
+  t.hasResourceProperties('AWS::ElasticLoadBalancingV2::LoadBalancer', { Scheme: 'internal' });
+  t.hasResourceProperties('AWS::EC2::SecurityGroup', {
+    SecurityGroupIngress: Match.arrayWith([Match.objectLike({ CidrIp: '10.0.0.0/8', FromPort: 80 })]),
   });
 });
