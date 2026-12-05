@@ -20,7 +20,7 @@ Users ──▶ ALB (public subnets) ──▶ Fargate tasks: Service Portal (pr
 | Dashboard | `/dashboard` overview (stats, recent requests, popular services), `/dashboard/services` catalogue with search and filters, `/dashboard/requests` list with status tabs, `/dashboard/requests/new`, `/dashboard/requests/[id]` detail with progress and cancel, `/dashboard/profile` |
 
 How it works:
-- **Auth** runs server-side. API routes call Cognito (`USER_PASSWORD_AUTH`) and set an **httpOnly, signed session cookie** (8 h). No tokens are kept in the browser. Middleware protects `/dashboard/*`.
+- **Auth** runs server-side. API routes call Cognito (`USER_PASSWORD_AUTH`) and set an **httpOnly, signed session cookie** (8 h). No tokens are kept in the browser. The Next.js proxy (`src/proxy.ts`) protects `/dashboard/*`.
 - **Hardening**: same-origin checks on every mutating API call, per-IP rate limits on auth routes, generic errors that don't reveal which emails have accounts, and a 12-character password policy with all character classes. Security headers are set, and cookies are marked `Secure` behind HTTPS.
 - **Restrict sign-ups** to your domains with `-c allowedEmailDomains=gov.pg` (comma-separated).
 - **Service catalogue** is in `portal/src/lib/catalog.ts`. Edit it to match the services you offer.

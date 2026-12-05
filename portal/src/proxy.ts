@@ -3,7 +3,7 @@ import { SESSION_COOKIE, verifySessionToken } from '@/lib/session';
 
 const AUTH_PAGES = ['/sign-in', '/sign-up', '/forgot-password'];
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const user = await verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);
 
@@ -19,5 +19,4 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  runtime: 'nodejs',
   matcher: ['/dashboard/:path*', '/sign-in', '/sign-up', '/forgot-password'] };
