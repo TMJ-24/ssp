@@ -27,10 +27,10 @@
     "logRetentionDays": 30,
     "useSpot": false,
     "pipeline": {
-      "sourceProvider": "codecommit",
+      "sourceProvider": "github",
       "branch": "main",
       "codecommitRepoName": "",
-      "githubConnectionArn": "",
+      "githubConnectionArn": "arn:aws:codeconnections:ap-southeast-2:651010208111:connection/363d106e-9a81-47da-a209-c7a4d8b74f05",
       "githubOwner": "TMJ-24",
       "githubRepo": "ssp",
       "requireApproval": false,

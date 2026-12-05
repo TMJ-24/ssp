@@ -124,7 +124,13 @@ npx cdk bootstrap aws://<ACCOUNT>/<REGION>     # if not already done
 npx cdk deploy demo-app-dev-pipeline -c notificationEmail=you@agency.gov.pg
 ```
 
-**Option A: CodeCommit (default).** The stack creates the repo `<app>-<env>-service-portal`. Push this project to it:
+**This project is configured for GitHub** (`TMJ-24/ssp` via the `tuteveta-test` connection in ap-southeast-2). Deploy the pipeline with:
+
+```bash
+npx cdk deploy demo-app-dev-pipeline
+```
+
+**Option A: CodeCommit.** Set `pipeline.sourceProvider` to `codecommit`. The stack creates the repo `<app>-<env>-service-portal`. Push this project to it:
 
 ```bash
 pip install git-remote-codecommit
