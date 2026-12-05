@@ -98,3 +98,11 @@ test('GitHub source uses a CodeConnections connection and creates no CodeCommit 
 test('GitHub source without a connection fails fast', () => {
   expect(() => synth({ sourceProvider: 'github' })).toThrow(/githubConnectionArn/);
 });
+
+test('notification rule is created after the pipeline and topic policy exist', () => {
+  const t = synth();
+  const rule = Object.values(t.findResources('AWS::CodeStarNotifications::NotificationRule'))[0] as any;
+  const pipelineId = Object.keys(t.findResources('AWS::CodePipeline::Pipeline'))[0];
+  const policyId = Object.keys(t.findResources('AWS::SNS::TopicPolicy'))[0];
+  expect(rule.DependsOn).toEqual(expect.arrayContaining([pipelineId, policyId]));
+});

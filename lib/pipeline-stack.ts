@@ -305,7 +305,7 @@ export class PipelineStack extends cdk.Stack {
     this.imageRepository.grantPull(pipeline.role);
 
     // ---------- Notifications ----------
-    new notifications.NotificationRule(this, 'PipelineNotifications', {
+    const rule = new notifications.NotificationRule(this, 'PipelineNotifications', {
       notificationRuleName: `${name}-pipeline`,
       source: pipeline,
       events: [
@@ -316,6 +316,9 @@ export class PipelineStack extends cdk.Stack {
       targets: [topic],
       detailType: notifications.DetailType.BASIC,
     });
+    // The pipeline ARN is built from its fixed name, so CloudFormation would not otherwise wait
+    // for the pipeline (or the topic policy) to exist before creating the rule.
+    rule.node.addDependency(pipeline, topic);
 
     // ---------- Outputs ----------
     new cdk.CfnOutput(this, 'PipelineName', { value: pipeline.pipelineName });
