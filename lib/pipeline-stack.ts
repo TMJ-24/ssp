@@ -233,6 +233,14 @@ export class PipelineStack extends cdk.Stack {
       restartExecutionOnUpdate: false,
     });
 
+    // Log group used by the Inspector scan actions. Created up front (with retention) so the
+    // actions don't depend on creating it at run time.
+    const pipelineLogs = new logs.LogGroup(this, 'PipelineActionLogs', {
+      logGroupName: `/aws/codepipeline/${name}-service-portal`,
+      retention: logs.RetentionDays.THREE_MONTHS,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
     pipeline.addStage({ stageName: 'Source', actions: [sourceAction] });
 
     pipeline.addStage({
@@ -298,11 +306,21 @@ export class PipelineStack extends cdk.Stack {
       ],
     });
 
-    // Inspector scan actions call the Inspector Scan API and read the image from ECR.
+    // Inspector scan actions call the Inspector Scan API, read the image from ECR and write to
+    // the pipeline log group. CDK grants this to each action role; the service role gets the
+    // same as a fallback.
     pipeline.role.addToPrincipalPolicy(
       new iam.PolicyStatement({ actions: ['inspector-scan:ScanSbom'], resources: ['*'] }),
     );
+    pipeline.role.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        actions: ['logs:CreateLogGroup', 'logs:CreateLogStream', 'logs:PutLogEvents'],
+        resources: [pipelineLogs.logGroupArn, `${pipelineLogs.logGroupArn}:*`],
+      }),
+    );
     this.imageRepository.grantPull(pipeline.role);
+    // Don't let the first execution start before the log group exists.
+    pipeline.node.addDependency(pipelineLogs);
 
     // ---------- Notifications ----------
     const rule = new notifications.NotificationRule(this, 'PipelineNotifications', {

@@ -106,3 +106,11 @@ test('notification rule is created after the pipeline and topic policy exist', (
   const policyId = Object.keys(t.findResources('AWS::SNS::TopicPolicy'))[0];
   expect(rule.DependsOn).toEqual(expect.arrayContaining([pipelineId, policyId]));
 });
+
+test('Inspector log group exists up front and the pipeline waits for it', () => {
+  const t = synth();
+  t.hasResourceProperties('AWS::Logs::LogGroup', { LogGroupName: '/aws/codepipeline/test-app-dev-service-portal', RetentionInDays: 90 });
+  const pipeline = Object.values(t.findResources('AWS::CodePipeline::Pipeline'))[0] as any;
+  const lgId = Object.entries(t.findResources('AWS::Logs::LogGroup')).find(([, v]: any) => v.Properties.LogGroupName.startsWith('/aws/codepipeline'))![0];
+  expect(pipeline.DependsOn).toEqual(expect.arrayContaining([lgId]));
+});
