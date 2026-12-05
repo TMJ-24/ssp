@@ -1,6 +1,6 @@
 import 'server-only';
 import { NextRequest, NextResponse } from 'next/server';
-import { ZodError, type ZodTypeDef, type ZodType } from 'zod';
+import { ZodError } from 'zod';
 import { AuthError } from '@/lib/auth/errors';
 
 export const json = (data: unknown, status = 200) => NextResponse.json(data, { status });
@@ -39,8 +39,7 @@ export function rateLimited(req: NextRequest, scope: string, limit = 10, windowM
 
 /** Wraps a JSON route: origin check, rate limit, body validation and error mapping. */
 export function handler<T>(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  schema: ZodType<T, ZodTypeDef, any>,
+  schema: { parse(data: unknown): T },
   fn: (body: T, req: NextRequest) => Promise<Response>,
   opts: { rateScope?: string; limit?: number } = {},
 ) {
